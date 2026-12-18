@@ -39,6 +39,11 @@
         "test": "@php vendor/bin/phpunit --colors=always"
     },
     "replace": {
-        "netgen/ibexa-fieldtype-enhanced-link": "*"
+        "netgen/ibexa-fieldtype-enhanced-link": "self.version"
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-ibexa6": "3.0.x-dev"
+        }
     }
 }
