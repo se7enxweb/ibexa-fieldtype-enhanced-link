@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
@@ -15,19 +16,15 @@ use function time;
 
 class DoctrineStorage extends Gateway
 {
-    public const URL_TABLE = DoctrineDatabase::URL_TABLE;
-    public const URL_LINK_TABLE = DoctrineDatabase::URL_LINK_TABLE;
+    public const string URL_TABLE = DoctrineDatabase::URL_TABLE;
+    public const string URL_LINK_TABLE = DoctrineDatabase::URL_LINK_TABLE;
 
-    protected Connection $connection;
-
-    public function __construct(Connection $connection)
-    {
-        $this->connection = $connection;
-    }
+    public function __construct(
+        protected Connection $connection,
+    ) {}
 
     /**
      * @throws \Doctrine\DBAL\Exception
-     * @throws \Doctrine\DBAL\Driver\Exception
      */
     public function getIdUrlMap(array $ids): array
     {
@@ -42,9 +39,9 @@ class DoctrineStorage extends Gateway
                 )
                 ->from(self::URL_TABLE)
                 ->where('id IN (:ids)')
-                ->setParameter(':ids', $ids, Connection::PARAM_INT_ARRAY);
+                ->setParameter('ids', $ids, ArrayParameterType::INTEGER);
 
-            $statement = $query->execute();
+            $statement = $query->executeQuery();
             foreach ($statement->fetchAllAssociative() as $row) {
                 $map[$row['id']] = $row['url'];
             }
@@ -55,7 +52,6 @@ class DoctrineStorage extends Gateway
 
     /**
      * @throws \Doctrine\DBAL\Exception
-     * @throws \Doctrine\DBAL\Driver\Exception
      */
     public function getUrlIdMap(array $urls): array
     {
@@ -72,9 +68,9 @@ class DoctrineStorage extends Gateway
                 ->where(
                     $query->expr()->in('url', ':urls'),
                 )
-                ->setParameter(':urls', $urls, Connection::PARAM_STR_ARRAY);
+                ->setParameter('urls', $urls, ArrayParameterType::STRING);
 
-            $statement = $query->execute();
+            $statement = $query->executeQuery();
 
             foreach ($statement->fetchAllAssociative() as $row) {
                 $map[$row['url']] = (int)$row['id'];
@@ -103,13 +99,13 @@ class DoctrineStorage extends Gateway
                     'url' => ':url',
                 ],
             )
-            ->setParameter(':created', $time, PDO::PARAM_INT)
-            ->setParameter(':modified', $time, PDO::PARAM_INT)
-            ->setParameter(':original_url_md5', md5($url))
-            ->setParameter(':url', $url)
+            ->setParameter('created', $time, PDO::PARAM_INT)
+            ->setParameter('modified', $time, PDO::PARAM_INT)
+            ->setParameter('original_url_md5', md5($url))
+            ->setParameter('url', $url)
         ;
 
-        $query->execute();
+        $query->executeStatement();
 
         return (int) $this->connection->lastInsertId(
             $this->getSequenceName(self::URL_TABLE, 'id'),
@@ -132,12 +128,12 @@ class DoctrineStorage extends Gateway
                     'url_id' => ':url_id',
                 ],
             )
-            ->setParameter(':contentobject_attribute_id', $fieldId, PDO::PARAM_INT)
-            ->setParameter(':contentobject_attribute_version', $versionNo, PDO::PARAM_INT)
-            ->setParameter(':url_id', $urlId, PDO::PARAM_INT)
+            ->setParameter('contentobject_attribute_id', $fieldId, PDO::PARAM_INT)
+            ->setParameter('contentobject_attribute_version', $versionNo, PDO::PARAM_INT)
+            ->setParameter('url_id', $urlId, PDO::PARAM_INT)
         ;
 
-        $query->execute();
+        $query->executeStatement();
     }
 
     /**
@@ -162,10 +158,10 @@ class DoctrineStorage extends Gateway
                     ),
                 ),
             )
-            ->setParameter(':contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
-            ->setParameter(':contentobject_attribute_version', $versionNo, ParameterType::INTEGER);
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER);
 
-        $statement = $selectQuery->execute();
+        $statement = $selectQuery->executeQuery();
         $potentiallyOrphanedUrls = $statement->fetchFirstColumn();
 
         if (empty($potentiallyOrphanedUrls)) {
@@ -187,8 +183,8 @@ class DoctrineStorage extends Gateway
                     ),
                 ),
             )
-            ->setParameter(':contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
-            ->setParameter(':contentobject_attribute_version', $versionNo, ParameterType::INTEGER);
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER);
 
         if (empty($excludeUrlIds) === false) {
             $deleteQuery
@@ -198,10 +194,10 @@ class DoctrineStorage extends Gateway
                         ':url_ids',
                     ),
                 )
-                ->setParameter('url_ids', $excludeUrlIds, Connection::PARAM_INT_ARRAY);
+                ->setParameter('url_ids', $excludeUrlIds, ArrayParameterType::INTEGER);
         }
 
-        $deleteQuery->execute();
+        $deleteQuery->executeStatement();
 
         $this->deleteOrphanedUrls($potentiallyOrphanedUrls);
     }
@@ -216,7 +212,6 @@ class DoctrineStorage extends Gateway
      * @param int[] $potentiallyOrphanedUrls
      *
      * @throws \Doctrine\DBAL\Exception
-     * @throws \Doctrine\DBAL\Driver\Exception
      */
     private function deleteOrphanedUrls(array $potentiallyOrphanedUrls): void
     {
@@ -237,10 +232,10 @@ class DoctrineStorage extends Gateway
                 ),
             )
             ->andWhere($query->expr()->isNull('link.url_id'))
-            ->setParameter('url_ids', $potentiallyOrphanedUrls, Connection::PARAM_INT_ARRAY)
+            ->setParameter('url_ids', $potentiallyOrphanedUrls, ArrayParameterType::INTEGER)
         ;
 
-        $statement = $query->execute();
+        $statement = $query->executeQuery();
         $ids = $statement->fetchFirstColumn();
 
         if (empty($ids)) {
@@ -251,9 +246,9 @@ class DoctrineStorage extends Gateway
         $deleteQuery
             ->delete($this->connection->quoteIdentifier(self::URL_TABLE))
             ->where($deleteQuery->expr()->in('id', ':ids'))
-            ->setParameter(':ids', $ids, Connection::PARAM_STR_ARRAY)
+            ->setParameter('ids', $ids, ArrayParameterType::STRING)
         ;
 
-        $deleteQuery->execute();
+        $deleteQuery->executeStatement();
     }
 }

@@ -9,13 +9,13 @@ use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\Handler as SPIContentHandler;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Contracts\Core\Repository\Values\Content\Relation;
+use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentException;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\Base\Exceptions\NotFoundException;
 use Ibexa\Core\FieldType\ValidationError;
-use Ibexa\Tests\Core\FieldType\FieldTypeTest;
+use Ibexa\Tests\Core\FieldType\FieldTypeTestCase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\InternalLinkValidator;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Value;
@@ -23,10 +23,10 @@ use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Value;
 /**
  * @group type
  */
-class EnhancedLinkTypeTest extends FieldTypeTest
+class EnhancedLinkTypeTest extends FieldTypeTestCase
 {
-    private const DESTINATION_CONTENT_ID = 14;
-    private const NON_EXISTENT_CONTENT_ID = 123;
+    private const int DESTINATION_CONTENT_ID = 14;
+    private const int NON_EXISTENT_CONTENT_ID = 123;
 
     private $contentHandler;
 
@@ -111,12 +111,13 @@ class EnhancedLinkTypeTest extends FieldTypeTest
     {
         return [
             [
-                new Value(23, 'test', Type::TARGET_LINK, null),
+                new Value(23, 'test', Type::TARGET_LINK, null, null),
                 [
                     'reference' => 23,
                     'label' => 'test',
                     'target' => Type::TARGET_LINK,
                     'suffix' => null,
+                    'rel_attribute' => null,
                 ],
             ],
             [
@@ -126,6 +127,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                     'label' => null,
                     'target' => Type::TARGET_LINK,
                     'suffix' => null,
+                    'rel_attribute' => null,
                 ],
             ],
         ];
@@ -140,8 +142,9 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                     'label' => 'test',
                     'target' => Type::TARGET_LINK,
                     'suffix' => null,
+                    'rel_attribute' => 'noopener',
                 ],
-                new Value(14, 'test', Type::TARGET_LINK, null),
+                new Value(14, 'test', Type::TARGET_LINK, null, 'noopener'),
             ],
             [
                 [
@@ -149,6 +152,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                     'label' => null,
                     'target' => Type::TARGET_LINK,
                     'suffix' => null,
+                    'rel_attribute' => null,
                 ],
                 new Value(),
             ],
@@ -158,6 +162,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                     'label' => null,
                     'target' => Type::TARGET_LINK,
                     'suffix' => null,
+                    'rel_attribute' => null,
                 ],
                 new Value(),
             ],
@@ -453,7 +458,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
         $type = $this->createFieldTypeUnderTest();
         self::assertEquals(
             [
-                Relation::FIELD => [70],
+                RelationType::FIELD->value => [70],
             ],
             $type->getRelations($type->acceptValue(70)),
         );
@@ -594,6 +599,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_LINK,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => 'test',
                 ]),
@@ -607,6 +613,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_MODAL,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -619,6 +626,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_MODAL,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -638,6 +646,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_LINK,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -650,6 +659,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_MODAL,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -663,6 +673,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_MODAL,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -676,6 +687,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                         'label' => 'label',
                         'target' => Type::TARGET_MODAL,
                         'suffix' => null,
+                        'rel_attribute' => null,
                     ],
                     'externalData' => null,
                 ]),
@@ -707,6 +719,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                             'type' => Type::LINK_TYPE_EXTERNAL,
                             'target' => Type::TARGET_LINK,
                             'suffix' => null,
+                            'rel_attribute' => null,
                         ],
                         'externalData' => 'test',
                         'sortKey' => 'test',
@@ -723,6 +736,7 @@ class EnhancedLinkTypeTest extends FieldTypeTest
                             'type' => Type::LINK_TYPE_INTERNAL,
                             'target' => Type::TARGET_LINK,
                             'suffix' => null,
+                            'rel_attribute' => null,
                         ],
                         'externalData' => null,
                         'sortKey' => '15',

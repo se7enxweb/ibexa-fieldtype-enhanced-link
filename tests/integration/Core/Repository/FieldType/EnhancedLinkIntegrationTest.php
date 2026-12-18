@@ -6,11 +6,11 @@ namespace Netgen\IbexaFieldTypeEnhancedLink\Tests\Integration\Core\Repository\Fi
 
 use Ibexa\Contracts\Core\Repository\Values\Content\Content;
 use Ibexa\Contracts\Core\Repository\Values\Content\Field;
-use Ibexa\Contracts\Core\Repository\Values\Content\Relation as APIRelation;
+use Ibexa\Contracts\Core\Repository\Values\Content\RelationType as APIRelationType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\ContentType;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\Repository\Values\Content\Relation;
-use Ibexa\Tests\Integration\Core\Repository\FieldType\BaseIntegrationTest;
+use Ibexa\Tests\Integration\Core\Repository\FieldType\BaseIntegrationTestCase;
 use Ibexa\Tests\Integration\Core\Repository\FieldType\RelationSearchBaseIntegrationTestTrait;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Value;
@@ -23,7 +23,7 @@ use function PHPUnit\Framework\assertEquals;
  * @group integration
  * @group field-type
  */
-class EnhancedLinkIntegrationTest extends BaseIntegrationTest
+class EnhancedLinkIntegrationTest extends BaseIntegrationTestCase
 {
     use RelationSearchBaseIntegrationTestTrait;
 
@@ -44,7 +44,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
             new Relation(
                 [
                     'sourceFieldDefinitionIdentifier' => 'data',
-                    'type' => APIRelation::FIELD,
+                    'type' => APIRelationType::FIELD->value,
                     'sourceContentInfo' => $content->contentInfo,
                     'destinationContentInfo' => $contentService->loadContentInfo(4),
                 ],
@@ -64,7 +64,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
             new Relation(
                 [
                     'sourceFieldDefinitionIdentifier' => 'data',
-                    'type' => APIRelation::FIELD,
+                    'type' => APIRelationType::FIELD->value,
                     'sourceContentInfo' => $content->contentInfo,
                     'destinationContentInfo' => $contentService->loadContentInfo(49),
                 ],
@@ -169,7 +169,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
 
     public function getValidCreationFieldData(): Value
     {
-        return new Value(4, 'label', Type::TARGET_LINK, 'suffix');
+        return new Value(4, 'label', Type::TARGET_LINK, 'suffix', 'noopener');
     }
 
     public function getValidExternalCreationFieldData(): Value
@@ -180,7 +180,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
     /**
      * @depends testLoadContentTypeField
      */
-    public function testCreateExternalContent()
+    public function testCreateExternalContent(): Content
     {
         $content = $this->createContent($this->getValidExternalCreationFieldData());
         self::assertNotNull($content->id);
@@ -205,6 +205,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
             'label' => 'label',
             'target' => Type::TARGET_LINK,
             'suffix' => 'suffix',
+            'relAttribute' => 'noopener',
         ];
         $this->assertPropertiesCorrect(
             $expectedData,
@@ -222,7 +223,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
         ];
     }
 
-    public function testUpdateExternalField()
+    public function testUpdateExternalField(): Content
     {
         $updatedContent = $this->updateContent($this->getValidUpdateExternalFieldData());
         self::assertNotNull($updatedContent->id);
@@ -250,6 +251,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
             'label' => 'label',
             'target' => Type::TARGET_LINK,
             'suffix' => 'suffix',
+            'relAttribute' => null,
         ];
         $this->assertPropertiesCorrect(
             $expectedData,
@@ -294,6 +296,7 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
             'label' => 'label',
             'target' => Type::TARGET_LINK,
             'suffix' => 'suffix',
+            'relAttribute' => 'noopener',
         ];
 
         $this->assertPropertiesCorrect(
@@ -346,12 +349,13 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
     {
         return [
             [
-                new Value(4, 'label', Type::TARGET_LINK, 'suffix'),
+                new Value(4, 'label', Type::TARGET_LINK, 'suffix', 'noopener noreferrer'),
                 [
                     'reference' => 4,
                     'label' => 'label',
                     'target' => Type::TARGET_LINK,
                     'suffix' => 'suffix',
+                    'rel_attribute' => 'noopener noreferrer'
                 ],
             ],
         ];
@@ -366,8 +370,9 @@ class EnhancedLinkIntegrationTest extends BaseIntegrationTest
                     'label' => 'label',
                     'target' => Type::TARGET_LINK,
                     'suffix' => 'suffix',
+                    'rel_attribute' => 'noreferrer',
                 ],
-                new Value(4, 'label', Type::TARGET_LINK, 'suffix'),
+                new Value(4, 'label', Type::TARGET_LINK, 'suffix', 'noreferrer'),
             ],
         ];
     }

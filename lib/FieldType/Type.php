@@ -9,7 +9,7 @@ use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\Handler as SPIContentHandler;
 use Ibexa\Contracts\Core\Repository\Exceptions\NotFoundException;
 use Ibexa\Contracts\Core\Repository\Values\Content\ContentInfo;
-use Ibexa\Contracts\Core\Repository\Values\Content\Relation;
+use Ibexa\Contracts\Core\Repository\Values\Content\RelationType;
 use Ibexa\Contracts\Core\Repository\Values\ContentType\FieldDefinition;
 use Ibexa\Core\Base\Exceptions\InvalidArgumentType;
 use Ibexa\Core\FieldType\FieldType;
@@ -26,15 +26,15 @@ use function is_string;
 
 class Type extends FieldType
 {
-    public const SELECTION_BROWSE = 0;
-    public const SELECTION_DROPDOWN = 1;
-    public const LINK_TYPE_EXTERNAL = 'external';
-    public const LINK_TYPE_INTERNAL = 'internal';
-    public const LINK_TYPE_ALL = 'all';
-    public const TARGET_LINK = 'link';
-    public const TARGET_EMBED = 'embed';
-    public const TARGET_MODAL = 'modal';
-    public const TARGET_LINK_IN_NEW_TAB = 'link_new_tab';
+    public const int SELECTION_BROWSE = 0;
+    public const int SELECTION_DROPDOWN = 1;
+    public const string LINK_TYPE_EXTERNAL = 'external';
+    public const string LINK_TYPE_INTERNAL = 'internal';
+    public const string LINK_TYPE_ALL = 'all';
+    public const string TARGET_LINK = 'link';
+    public const string TARGET_EMBED = 'embed';
+    public const string TARGET_MODAL = 'modal';
+    public const string TARGET_LINK_IN_NEW_TAB = 'link_new_tab';
 
     protected $settingsSchema = [
         'selectionMethod' => [
@@ -87,16 +87,10 @@ class Type extends FieldType
         ],
     ];
 
-    private SPIContentHandler $handler;
-    private InternalLinkValidator $targetContentValidator;
-
     public function __construct(
-        SPIContentHandler $handler,
-        InternalLinkValidator $targetContentValidator
-    ) {
-        $this->handler = $handler;
-        $this->targetContentValidator = $targetContentValidator;
-    }
+        private SPIContentHandler $handler,
+        private InternalLinkValidator $targetContentValidator,
+    ) {}
 
     public function validateFieldSettings($fieldSettings): array
     {
@@ -334,7 +328,7 @@ class Type extends FieldType
                     }
                 }
 
-                return new Value($reference, $hash['label'], $hash['target'], $hash['suffix']);
+                return new Value($reference, $hash['label'], $hash['target'], $hash['suffix'], $hash['rel_attribute']);
             }
         }
 
@@ -349,6 +343,7 @@ class Type extends FieldType
             'label' => $value->label,
             'target' => $value->target,
             'suffix' => $value->suffix,
+            'rel_attribute' => $value->relAttribute,
         ];
     }
 
@@ -362,7 +357,7 @@ class Type extends FieldType
         /** @var Value $fieldValue */
         $relations = [];
         if ($fieldValue->isTypeInternal()) {
-            $relations[Relation::FIELD] = [$fieldValue->reference];
+            $relations[RelationType::FIELD->value] = [$fieldValue->reference];
         }
 
         return $relations;
@@ -379,6 +374,7 @@ class Type extends FieldType
                     'type' => self::LINK_TYPE_EXTERNAL,
                     'target' => $value->target,
                     'suffix' => $value->suffix,
+                    'rel_attribute' => $value->relAttribute,
                 ],
                 'externalData' => $value->reference,
                 'sortKey' => $this->getSortInfo($value),
@@ -393,6 +389,7 @@ class Type extends FieldType
                     'type' => self::LINK_TYPE_INTERNAL,
                     'target' => $value->target,
                     'suffix' => $value->suffix,
+                    'rel_attribute' => $value->relAttribute,
                 ],
                 'externalData' => null,
                 'sortKey' => $this->getSortInfo($value),
@@ -413,6 +410,7 @@ class Type extends FieldType
         $label = $fieldValue->data['label'] ?? null;
         $target = $fieldValue->data['target'] ?? self::TARGET_LINK;
         $suffix = $fieldValue->data['suffix'] ?? null;
+        $relAttribute = $fieldValue->data['rel_attribute'] ?? null;
 
         if ($type === self::LINK_TYPE_INTERNAL && is_int($id)) {
             try {
@@ -427,6 +425,7 @@ class Type extends FieldType
                 $label,
                 $target,
                 $suffix,
+                $relAttribute,
             );
         }
 
@@ -436,6 +435,7 @@ class Type extends FieldType
                 $label,
                 $target,
                 $suffix,
+                $relAttribute,
             );
         }
 
