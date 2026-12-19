@@ -13,9 +13,9 @@
         "ext-dom": "*",
         "ext-json": "*",
         "ext-pdo": "*",
-        "ibexa/admin-ui": "~6.0.x-dev",
-        "ibexa/content-forms": "~6.0.x-dev",
-        "ibexa/core": "~6.0.x-dev"
+        "ibexa/admin-ui": "^6.0",
+        "ibexa/content-forms": "^6.0",
+        "ibexa/core": "^6.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6"
