@@ -13,9 +13,9 @@
         "ext-dom": "*",
         "ext-json": "*",
         "ext-pdo": "*",
-        "ibexa/admin-ui": "^6.0",
-        "ibexa/content-forms": "^6.0",
-        "ibexa/core": "^6.0"
+        "se7enxweb/admin-ui": "^6.0.0.1",
+        "se7enxweb/content-forms": "^6.0.0.1",
+        "se7enxweb/exponential-platform-dxp-core": "^6.0.0.2"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6"
