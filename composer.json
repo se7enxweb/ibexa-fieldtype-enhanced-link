@@ -1,5 +1,5 @@
 {
-    "name": "netgen/ibexa-fieldtype-enhanced-link",
+    "name": "se7enxweb/ibexa-fieldtype-enhanced-link",
     "description": "Netgen's enhanced link field type for Ibexa",
     "type": "ibexa-bundle",
     "authors": [
@@ -13,9 +13,12 @@
         "ext-dom": "*",
         "ext-json": "*",
         "ext-pdo": "*",
-        "ibexa/admin-ui": "*",
-        "ibexa/content-forms": "*",
-        "ibexa/core": "^5.0"
+        "se7enxweb/admin-ui": "^5.0.11.1",
+        "se7enxweb/content-forms": "^5.0.11.1",
+        "se7enxweb/exponential-platform-dxp-core": "^5.1.4"
+    },
+    "replace": {
+        "netgen/ibexa-fieldtype-enhanced-link": "self.version"
     },
     "require-dev": {
         "phpunit/phpunit": "^9.6"
@@ -37,7 +40,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-master": "2.0-dev"
+            "dev-2.0": "2.0.x-dev"
         }
     },
     "scripts": {
