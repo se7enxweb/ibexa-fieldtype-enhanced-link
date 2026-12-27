@@ -8,6 +8,7 @@ use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
 use Ibexa\Contracts\Core\FieldType\StorageGatewayInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -26,10 +27,11 @@ class UrlStorage extends GatewayBasedStorage
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field, array $context): bool
     {
+        $hasRelAttribute = $this->keepRelAttribute($field);
         $url = (string) $field->value->externalData;
 
         if (empty($url)) {
-            return false;
+            return $hasRelAttribute;
         }
 
         $map = $this->gateway->getUrlIdMap([$url]);
@@ -43,6 +45,10 @@ class UrlStorage extends GatewayBasedStorage
         );
 
         $field->value->data['id'] = $urlId;
+
+        if (isset($field->value->data['url'])) {
+            $field->value->data['url'] = $url;
+        }
 
         return true;
     }
@@ -60,9 +66,11 @@ class UrlStorage extends GatewayBasedStorage
             return;
         }
 
-        if (empty($id)) {
-            // Exponential can store the URL itself in place of the ID of a URL
-            $field->value->externalData = $field->value->data['url'] ?? null;
+        // Exponential stores the URL itself, next to or in place of an ID, and reads it first
+        $url = $field->value->data['url'] ?? null;
+
+        if (!empty($url) || empty($id)) {
+            $field->value->externalData = $url;
 
             return;
         }
@@ -90,5 +98,35 @@ class UrlStorage extends GatewayBasedStorage
 
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context)
     {
+    }
+
+    /**
+     * Exponential also stores a rel attribute, which the field value does not have. Keeps it for an unchanged target.
+     */
+    private function keepRelAttribute(Field $field): bool
+    {
+        $data = $field->value->data;
+
+        if (!$this->gateway instanceof Gateway || empty($data['type']) || isset($data['rel_attribute'])) {
+            return false;
+        }
+
+        foreach ($this->gateway->getStoredLinks((int) $field->id) as $link) {
+            if (empty($link['rel_attribute']) || ($link['type'] ?? null) !== $data['type']) {
+                continue;
+            }
+
+            $isSameTarget = $data['type'] === Type::LINK_TYPE_EXTERNAL
+                ? ($link['url'] ?? null) === $field->value->externalData
+                : ($link['id'] ?? null) === $data['id'];
+
+            if ($isSameTarget) {
+                $field->value->data['rel_attribute'] = $link['rel_attribute'];
+
+                return true;
+            }
+        }
+
+        return false;
     }
 }
