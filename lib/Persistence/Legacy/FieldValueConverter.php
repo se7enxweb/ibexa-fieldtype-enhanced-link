@@ -25,7 +25,8 @@ class FieldValueConverter implements Converter
      */
     public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue): void
     {
-        if (empty($value->data['id'])) {
+        // A link of Exponential can have the URL in place of an ID, and a placeholder the ID 0
+        if (!isset($value->data['id']) && empty($value->data['url'])) {
             $storageFieldValue->dataText = null;
         } else {
             $storageFieldValue->dataText = json_encode($value->data, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
