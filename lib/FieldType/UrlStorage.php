@@ -51,10 +51,17 @@ class UrlStorage extends GatewayBasedStorage
             return;
         }
 
-        $id = $field->value->data['id'];
+        $id = $field->value->data['id'] ?? null;
         $type = $field->value->data['type'] ?? null;
 
-        if (empty($id) || $type !== Type::LINK_TYPE_EXTERNAL) {
+        if ($type !== Type::LINK_TYPE_EXTERNAL) {
+            return;
+        }
+
+        if (empty($id)) {
+            // Exponential can store the URL itself in place of the ID of a URL
+            $field->value->externalData = $field->value->data['url'] ?? null;
+
             return;
         }
 
