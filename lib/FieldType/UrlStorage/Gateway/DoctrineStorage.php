@@ -10,6 +10,8 @@ use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use PDO;
 
+use function is_array;
+use function json_decode;
 use function md5;
 use function time;
 
@@ -82,6 +84,33 @@ class DoctrineStorage extends Gateway
         }
 
         return $map;
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    public function getStoredLinks(int $fieldId): array
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select($this->connection->quoteIdentifier('data_text'))
+            ->from('ezcontentobject_attribute')
+            ->where($query->expr()->eq('id', ':id'))
+            ->orderBy('version', 'DESC')
+            ->setParameter(':id', $fieldId, ParameterType::INTEGER);
+
+        $links = [];
+
+        foreach ($query->execute()->fetchFirstColumn() as $dataText) {
+            $link = json_decode((string) $dataText, true);
+
+            if (is_array($link)) {
+                $links[] = $link;
+            }
+        }
+
+        return $links;
     }
 
     /**

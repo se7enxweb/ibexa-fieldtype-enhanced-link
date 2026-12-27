@@ -9,6 +9,7 @@ use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway as LinkGateway;
 use PHPUnit\Framework\TestCase;
 
 class UrlStorageTest extends TestCase
@@ -27,10 +28,42 @@ class UrlStorageTest extends TestCase
         self::assertSame($expectedUrl, $field->value->externalData);
     }
 
+    /**
+     * @dataProvider provideRelAttributes
+     */
+    public function testKeepsRelAttributeOfUnchangedTarget(array $data, ?string $url, array $expectedData): void
+    {
+        $gateway = $this->createMock(LinkGateway::class);
+        $gateway->method('getUrlIdMap')->willReturn([$url => 12]);
+        $gateway->method('getStoredLinks')->with(5)->willReturn([
+            ['type' => 'external', 'url' => 'https://example.com/', 'rel_attribute' => 'nofollow'],
+            ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'author'],
+        ]);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => $data, 'externalData' => $url])]);
+
+        (new UrlStorage($gateway))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field, []);
+
+        self::assertSame($expectedData, $field->value->data);
+    }
+
+    public static function provideRelAttributes(): iterable
+    {
+        yield 'same URL' => [
+            ['type' => 'external', 'id' => null],
+            'https://example.com/',
+            ['type' => 'external', 'id' => 12, 'rel_attribute' => 'nofollow'],
+        ];
+        yield 'other URL' => [['type' => 'external', 'id' => null], 'https://example.com/b', ['type' => 'external', 'id' => 12]];
+        yield 'same content' => [['type' => 'internal', 'id' => 7], null, ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'author']];
+        yield 'other content' => [['type' => 'internal', 'id' => 8], null, ['type' => 'internal', 'id' => 8]];
+        yield 'empty' => [[], null, []];
+    }
+
     public static function provideExternalLinks(): iterable
     {
         yield 'by ID' => [['id' => 12, 'type' => 'external'], 'https://example.com/by-id'];
         yield 'by URL, as Exponential stores it' => [['url' => 'https://example.com/', 'type' => 'external'], 'https://example.com/'];
+        yield 'by URL before a stale ID' => [['id' => 12, 'url' => 'https://example.com/', 'type' => 'external'], 'https://example.com/'];
         yield 'without target' => [['type' => 'external'], null];
         yield 'internal' => [['id' => 12, 'type' => 'internal'], null];
         yield 'internal without target' => [['type' => 'internal'], null];
