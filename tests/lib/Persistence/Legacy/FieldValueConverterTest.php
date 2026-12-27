@@ -318,6 +318,23 @@ class FieldValueConverterTest extends TestCase
         self::assertEquals($expectedStorageFieldValue, $actualStorageFieldValue);
     }
 
+    public function testReadsJsonWithEscapedLineBreaks(): void
+    {
+        $value = new StorageFieldValue();
+        $value->dataText = '{\n    "id": 1,\n    "type": "internal"\n}';
+        $fieldValue = new FieldValue();
+        $this->converter->toFieldValue($value, $fieldValue);
+
+        self::assertSame(['id' => 1, 'type' => 'internal'], $fieldValue->data);
+
+        $storageDef = new StorageFieldDefinition();
+        $storageDef->dataText5 = '{\n    "enableSuffix": true\n}';
+        $fieldDefinition = new PersistenceFieldDefinition();
+        $this->converter->toFieldDefinition($storageDef, $fieldDefinition);
+
+        self::assertTrue($fieldDefinition->fieldTypeConstraints->fieldSettings['enableSuffix']);
+    }
+
     public function testGetIndexColumn()
     {
         $expectedIndexColumn = 'sort_key_string';

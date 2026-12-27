@@ -53,7 +53,7 @@ class UrlStorage extends GatewayBasedStorage
             return;
         }
 
-        $id = $field->value->data['id'];
+        $id = $field->value->data['id'] ?? null;
         $type = $field->value->data['type'] ?? null;
 
         if (empty($id) || $type !== Type::LINK_TYPE_EXTERNAL) {
