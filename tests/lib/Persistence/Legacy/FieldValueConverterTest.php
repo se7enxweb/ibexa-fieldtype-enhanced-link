@@ -335,6 +335,16 @@ class FieldValueConverterTest extends TestCase
         self::assertTrue($fieldDefinition->fieldTypeConstraints->fieldSettings['enableSuffix']);
     }
 
+    public function testReadsSerializedEmptyArrayAsEmpty(): void
+    {
+        $value = new StorageFieldValue();
+        $value->dataText = 'a:0:{}';
+        $fieldValue = new FieldValue();
+        $this->converter->toFieldValue($value, $fieldValue);
+
+        self::assertNull($fieldValue->data);
+    }
+
     public function testGetIndexColumn()
     {
         $expectedIndexColumn = 'sort_key_string';

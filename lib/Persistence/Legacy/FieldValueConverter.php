@@ -39,7 +39,8 @@ class FieldValueConverter implements Converter
      */
     public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue): void
     {
-        if ($value->dataText) {
+        // Exponential can hold a serialized empty array for an empty link
+        if ($value->dataText && $value->dataText !== 'a:0:{}') {
             $fieldValue->data = $this->decode($value->dataText);
         } else {
             $fieldValue->data = null;
