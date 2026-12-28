@@ -12,7 +12,6 @@ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\Persistence\Legacy\FieldValueConverter;
 use PHPUnit\Framework\TestCase;
-use ReflectionClass;
 
 /**
  * @group converter
@@ -195,20 +194,6 @@ class FieldValueConverterTest extends TestCase
 
         $this->converter->toFieldDefinition($storageFieldDefinition, $actualFieldDefinition);
         self::assertEquals($expectedFieldDefinition, $actualFieldDefinition);
-    }
-
-    public function testDefinitionWithoutSettingsHasTheDefaultsOfTheFieldType(): void
-    {
-        $fieldDefinition = new PersistenceFieldDefinition();
-        $fieldDefinition->fieldTypeConstraints = new FieldTypeConstraints();
-        $this->converter->toFieldDefinition(new StorageFieldDefinition(), $fieldDefinition);
-
-        $schema = (new ReflectionClass(Type::class))->getDefaultProperties()['settingsSchema'];
-
-        self::assertEquals(
-            array_combine(array_keys($schema), array_column($schema, 'default')),
-            $fieldDefinition->fieldTypeConstraints->fieldSettings,
-        );
     }
 
     public function testToFieldDefinitionWithInvalidDataText5Format()

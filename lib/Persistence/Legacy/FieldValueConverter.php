@@ -9,7 +9,6 @@ use Ibexa\Contracts\Core\Persistence\Content\Type\FieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
-use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 
 use function array_key_exists;
 use function json_decode;
@@ -21,30 +20,6 @@ use const JSON_THROW_ON_ERROR;
 
 class FieldValueConverter implements Converter
 {
-    /**
-     * The defaults of the settings schema of the field type.
-     */
-    private const DEFAULT_SETTINGS = [
-        'selectionMethod' => Type::SELECTION_BROWSE,
-        'selectionRoot' => null,
-        'rootDefaultLocation' => false,
-        'selectionContentTypes' => [],
-        'allowedLinkType' => Type::LINK_TYPE_ALL,
-        'allowedTargetsInternal' => [
-            Type::TARGET_LINK,
-            Type::TARGET_LINK_IN_NEW_TAB,
-            Type::TARGET_EMBED,
-            Type::TARGET_MODAL,
-        ],
-        'allowedTargetsExternal' => [
-            Type::TARGET_LINK,
-            Type::TARGET_LINK_IN_NEW_TAB,
-        ],
-        'enableSuffix' => true,
-        'enableLabelInternal' => true,
-        'enableLabelExternal' => true,
-    ];
-
     /**
      * @throws \JsonException
      */
@@ -91,10 +66,6 @@ class FieldValueConverter implements Converter
     public function toFieldDefinition(StorageFieldDefinition $storageDef, FieldDefinition $fieldDef): void
     {
         if (empty($storageDef->dataText5)) {
-            // Exponential can have a definition without any settings
-            $constraints = $fieldDef->fieldTypeConstraints;
-            $constraints->fieldSettings = (array) $constraints->fieldSettings + self::DEFAULT_SETTINGS;
-
             return;
         }
 
