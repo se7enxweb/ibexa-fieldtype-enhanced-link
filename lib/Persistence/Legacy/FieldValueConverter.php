@@ -13,6 +13,7 @@ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use function array_key_exists;
 use function json_decode;
 use function json_encode;
+use function str_replace;
 
 use const JSON_PRETTY_PRINT;
 use const JSON_THROW_ON_ERROR;
@@ -24,7 +25,8 @@ class FieldValueConverter implements Converter
      */
     public function toStorageValue(FieldValue $value, StorageFieldValue $storageFieldValue): void
     {
-        if (empty($value->data['id'])) {
+        // A link of Exponential can have the URL in place of an ID, and a placeholder the ID 0
+        if (!isset($value->data['id']) && empty($value->data['url'])) {
             $storageFieldValue->dataText = null;
         } else {
             $storageFieldValue->dataText = json_encode($value->data, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
@@ -38,8 +40,9 @@ class FieldValueConverter implements Converter
      */
     public function toFieldValue(StorageFieldValue $value, FieldValue $fieldValue): void
     {
-        if ($value->dataText) {
-            $fieldValue->data = json_decode($value->dataText, true, 512, JSON_THROW_ON_ERROR);
+        // Exponential can hold a serialized empty array for an empty link
+        if ($value->dataText && $value->dataText !== 'a:0:{}') {
+            $fieldValue->data = $this->decode($value->dataText);
         } else {
             $fieldValue->data = null;
         }
@@ -66,7 +69,7 @@ class FieldValueConverter implements Converter
             return;
         }
 
-        $settingsData = json_decode($storageDef->dataText5, true, 512, JSON_THROW_ON_ERROR);
+        $settingsData = $this->decode($storageDef->dataText5);
         $fieldSettings = &$fieldDef->fieldTypeConstraints->fieldSettings;
 
         if (array_key_exists('selectionMethod', $settingsData)) {
@@ -113,5 +116,17 @@ class FieldValueConverter implements Converter
     public function getIndexColumn(): string
     {
         return 'sort_key_string';
+    }
+
+    /**
+     * The content types of an Exponential installation can hold JSON with line breaks stored as a backslash and an "n".
+     *
+     * @throws \JsonException
+     */
+    private function decode(string $json): array
+    {
+        $data = json_decode($json, true) ?? json_decode(str_replace('\\n', "\n", $json), true, 512, JSON_THROW_ON_ERROR);
+
+        return (array) $data;
     }
 }

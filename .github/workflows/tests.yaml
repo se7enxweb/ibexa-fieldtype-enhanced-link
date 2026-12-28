@@ -1,0 +1,63 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - 'ibexa6'
+  pull_request: ~
+
+jobs:
+  tests:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: testdb
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: testdb
+        ports: ['5432:5432']
+        options: --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - run: composer validate
+
+      # The packages of a project; the originals they replace need PHP 8.5
+      - run: composer require --dev --no-update "se7enxweb/exponential-platform-dxp:~6.0.0.1"
+
+      - run: composer update --prefer-dist --no-progress --no-scripts --no-plugins
+
+      - run: vendor/bin/phpunit --bootstrap vendor/autoload.php
+        env:
+          SYMFONY_DEPRECATIONS_HELPER: disabled
+
+      - name: Queries on MariaDB
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/UrlStorage
+        env:
+          DATABASE_URL: mysql://root:test@127.0.0.1:3306/testdb?serverVersion=mariadb-11.4.0
+          SYMFONY_DEPRECATIONS_HELPER: disabled
+
+      - name: Queries on PostgreSQL
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/UrlStorage
+        env:
+          DATABASE_URL: pgsql://postgres:test@127.0.0.1:5432/testdb?serverVersion=17
+          SYMFONY_DEPRECATIONS_HELPER: disabled

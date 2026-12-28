@@ -11,11 +11,11 @@ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\Persistence\Legacy\FieldValueConverter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @group converter
- */
+#[Group('converter')]
 class FieldValueConverterTest extends TestCase
 {
     /** @var \PHPUnit\Framework\MockObject\MockObject|\Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationConverter */
@@ -321,6 +321,52 @@ class FieldValueConverterTest extends TestCase
         $this->converter->toStorageValue($fieldValue, $actualStorageFieldValue);
 
         self::assertEquals($expectedStorageFieldValue, $actualStorageFieldValue);
+    }
+
+    public function testReadsJsonWithEscapedLineBreaks(): void
+    {
+        $value = new StorageFieldValue();
+        $value->dataText = '{\n    "id": 1,\n    "type": "internal"\n}';
+        $fieldValue = new FieldValue();
+        $this->converter->toFieldValue($value, $fieldValue);
+
+        self::assertSame(['id' => 1, 'type' => 'internal'], $fieldValue->data);
+
+        $storageDef = new StorageFieldDefinition();
+        $storageDef->dataText5 = '{\n    "enableSuffix": true\n}';
+        $fieldDefinition = new PersistenceFieldDefinition();
+        $this->converter->toFieldDefinition($storageDef, $fieldDefinition);
+
+        self::assertTrue($fieldDefinition->fieldTypeConstraints->fieldSettings['enableSuffix']);
+    }
+
+    #[DataProvider('provideLinksOfExponential')]
+    public function testKeepsLinksStoredByExponential(array $data): void
+    {
+        $stored = new StorageFieldValue();
+        $stored->dataText = json_encode($data);
+        $fieldValue = new FieldValue();
+        $this->converter->toFieldValue($stored, $fieldValue);
+        $storedAgain = new StorageFieldValue();
+        $this->converter->toStorageValue($fieldValue, $storedAgain);
+
+        self::assertSame($data, json_decode($storedAgain->dataText, true));
+    }
+
+    public static function provideLinksOfExponential(): iterable
+    {
+        yield 'URL in place of an ID' => [['type' => 'external', 'url' => 'https://example.com/', 'target' => '_blank']];
+        yield 'placeholder without a target' => [['type' => 'internal', 'id' => 0, 'label' => '#', 'target' => 'link']];
+    }
+
+    public function testReadsSerializedEmptyArrayAsEmpty(): void
+    {
+        $value = new StorageFieldValue();
+        $value->dataText = 'a:0:{}';
+        $fieldValue = new FieldValue();
+        $this->converter->toFieldValue($value, $fieldValue);
+
+        self::assertNull($fieldValue->data);
     }
 
     public function testGetIndexColumn(): void

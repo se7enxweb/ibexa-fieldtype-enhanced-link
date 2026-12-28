@@ -8,6 +8,7 @@ use Ibexa\Contracts\Core\FieldType\GatewayBasedStorage;
 use Ibexa\Contracts\Core\FieldType\StorageGatewayInterface;
 use Ibexa\Contracts\Core\Persistence\Content\Field;
 use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
@@ -24,10 +25,15 @@ class UrlStorage extends GatewayBasedStorage
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field): bool
     {
+        if ($this->keepLinkToMissingContent($versionInfo, $field)) {
+            return true;
+        }
+
+        $hasRelAttribute = $this->keepRelAttribute($field);
         $url = (string) $field->value->externalData;
 
         if (empty($url)) {
-            return false;
+            return $hasRelAttribute;
         }
 
         $map = $this->gateway->getUrlIdMap([$url]);
@@ -42,6 +48,10 @@ class UrlStorage extends GatewayBasedStorage
 
         $field->value->data['id'] = $urlId;
 
+        if (isset($field->value->data['url'])) {
+            $field->value->data['url'] = $url;
+        }
+
         return true;
     }
 
@@ -51,10 +61,19 @@ class UrlStorage extends GatewayBasedStorage
             return;
         }
 
-        $id = $field->value->data['id'];
+        $id = $field->value->data['id'] ?? null;
         $type = $field->value->data['type'] ?? null;
 
-        if (empty($id) || $type !== Type::LINK_TYPE_EXTERNAL) {
+        if ($type !== Type::LINK_TYPE_EXTERNAL) {
+            return;
+        }
+
+        // Exponential stores the URL itself, next to or in place of an ID, and reads it first
+        $url = $field->value->data['url'] ?? null;
+
+        if (!empty($url) || empty($id)) {
+            $field->value->externalData = $url;
+
             return;
         }
 
@@ -80,4 +99,56 @@ class UrlStorage extends GatewayBasedStorage
     }
 
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): void {}
+
+    /**
+     * A link to content that does not exist is loaded as an empty value, so nobody saw it. An empty value in the
+     * next version is no reason to delete it: Exponential still has it, and the content can come back.
+     */
+    private function keepLinkToMissingContent(VersionInfo $versionInfo, Field $field): bool
+    {
+        if (!$this->gateway instanceof Gateway || !empty($field->value->data) || !empty($field->value->externalData)) {
+            return false;
+        }
+
+        $link = $this->gateway->getPreviousLinkToMissingContent((int) $field->id, (int) $versionInfo->versionNo);
+
+        if ($link === null) {
+            return false;
+        }
+
+        $field->value->data = $link;
+        $field->value->sortKey = (string) $link['id'];
+
+        return true;
+    }
+
+    /**
+     * Exponential also stores a rel attribute, which the field value does not have. Keeps it for an unchanged target.
+     */
+    private function keepRelAttribute(Field $field): bool
+    {
+        $data = $field->value->data;
+
+        if (!$this->gateway instanceof Gateway || empty($data['type']) || isset($data['rel_attribute'])) {
+            return false;
+        }
+
+        foreach ($this->gateway->getStoredLinks((int) $field->id) as $link) {
+            if (empty($link['rel_attribute']) || ($link['type'] ?? null) !== $data['type']) {
+                continue;
+            }
+
+            $isSameTarget = $data['type'] === Type::LINK_TYPE_EXTERNAL
+                ? ($link['url'] ?? null) === $field->value->externalData
+                : ($link['id'] ?? null) === $data['id'];
+
+            if ($isSameTarget) {
+                $field->value->data['rel_attribute'] = $link['rel_attribute'];
+
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

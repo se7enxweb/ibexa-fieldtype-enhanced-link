@@ -54,4 +54,23 @@ abstract class Gateway extends StorageGateway
      * @param int[] $excludeUrlIds
      */
     abstract public function unlinkUrl(int $fieldId, int $versionNo, array $excludeUrlIds = []);
+
+    /**
+     * Returns the links stored in all versions of the field with $fieldId.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getStoredLinks(int $fieldId): array
+    {
+        return [];
+    }
+
+    /**
+     * Returns the data of the internal link in the version before the given one, if the content it links to
+     * does not exist. Otherwise, returns null.
+     */
+    public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
+    {
+        return null;
+    }
 }

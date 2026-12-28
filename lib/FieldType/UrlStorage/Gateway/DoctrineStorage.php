@@ -7,10 +7,16 @@ namespace Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
-use PDO;
 
+use function class_exists;
+use function is_array;
+use function is_int;
+use function json_decode;
 use function md5;
 use function time;
 
@@ -82,6 +88,65 @@ class DoctrineStorage extends Gateway
 
     /**
      * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    public function getStoredLinks(int $fieldId): array
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select($this->connection->quoteIdentifier('data_text'))
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->where($query->expr()->eq('id', ':id'))
+            ->orderBy('version', 'DESC')
+            ->setParameter('id', $fieldId, ParameterType::INTEGER);
+
+        $links = [];
+
+        foreach ($query->executeQuery()->fetchFirstColumn() as $dataText) {
+            $link = json_decode((string) $dataText, true);
+
+            if (is_array($link)) {
+                $links[] = $link;
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select($this->connection->quoteIdentifier('data_text'))
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->where($query->expr()->eq('id', ':id'), $query->expr()->lt('version', ':version'))
+            ->orderBy('version', 'DESC')
+            ->setMaxResults(1)
+            ->setParameter('id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('version', $versionNo, ParameterType::INTEGER);
+
+        $link = json_decode((string) $query->executeQuery()->fetchOne(), true);
+
+        if (!is_array($link) || ($link['type'] ?? null) !== Type::LINK_TYPE_INTERNAL || !is_int($link['id'] ?? null)) {
+            return null;
+        }
+
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('id')
+            ->from(ContentGateway::CONTENT_ITEM_TABLE)
+            ->where($query->expr()->eq('id', ':id'))
+            ->setParameter('id', $link['id'], ParameterType::INTEGER);
+
+        return $query->executeQuery()->fetchOne() === false ? $link : null;
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
      */
     public function insertUrl(string $url): int
     {
@@ -99,17 +164,15 @@ class DoctrineStorage extends Gateway
                     'url' => ':url',
                 ],
             )
-            ->setParameter('created', $time, PDO::PARAM_INT)
-            ->setParameter('modified', $time, PDO::PARAM_INT)
+            ->setParameter('created', $time, ParameterType::INTEGER)
+            ->setParameter('modified', $time, ParameterType::INTEGER)
             ->setParameter('original_url_md5', md5($url))
             ->setParameter('url', $url)
         ;
 
         $query->executeStatement();
 
-        return (int) $this->connection->lastInsertId(
-            $this->getSequenceName(self::URL_TABLE, 'id'),
-        );
+        return (int) $this->connection->lastInsertId();
     }
 
     /**
@@ -117,6 +180,10 @@ class DoctrineStorage extends Gateway
      */
     public function linkUrl(int $urlId, int $fieldId, int $versionNo): void
     {
+        if ($this->isUrlLinked($urlId, $fieldId, $versionNo)) {
+            return;
+        }
+
         $query = $this->connection->createQueryBuilder();
 
         $query
@@ -128,12 +195,34 @@ class DoctrineStorage extends Gateway
                     'url_id' => ':url_id',
                 ],
             )
-            ->setParameter('contentobject_attribute_id', $fieldId, PDO::PARAM_INT)
-            ->setParameter('contentobject_attribute_version', $versionNo, PDO::PARAM_INT)
-            ->setParameter('url_id', $urlId, PDO::PARAM_INT)
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER)
+            ->setParameter('url_id', $urlId, ParameterType::INTEGER)
         ;
 
         $query->executeStatement();
+    }
+
+    /**
+     * A version is stored several times while it is edited; a link it already has is not added again.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    private function isUrlLinked(int $urlId, int $fieldId, int $versionNo): bool
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('COUNT(*)')
+            ->from($this->connection->quoteIdentifier(self::URL_LINK_TABLE))
+            ->where($query->expr()->eq('contentobject_attribute_id', ':contentobject_attribute_id'))
+            ->andWhere($query->expr()->eq('contentobject_attribute_version', ':contentobject_attribute_version'))
+            ->andWhere($query->expr()->eq('url_id', ':url_id'))
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER)
+            ->setParameter('url_id', $urlId, ParameterType::INTEGER);
+
+        return (int) $query->executeQuery()->fetchOne() > 0;
     }
 
     /**
@@ -207,7 +296,9 @@ class DoctrineStorage extends Gateway
      *
      * That could be avoided if the feature is implemented there.
      *
-     * URL is orphaned if it is not linked to a content attribute through ezurl_object_link table.
+     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table. That is not known in
+     * a database of Exponential: its fields can have the ID of a URL in their own data without a link, so there an
+     * unused URL is kept.
      *
      * @param int[] $potentiallyOrphanedUrls
      *
@@ -238,7 +329,7 @@ class DoctrineStorage extends Gateway
         $statement = $query->executeQuery();
         $ids = $statement->fetchFirstColumn();
 
-        if (empty($ids)) {
+        if (empty($ids) || $this->isDatabaseOfExponential()) {
             return;
         }
 
@@ -250,5 +341,13 @@ class DoctrineStorage extends Gateway
         ;
 
         $deleteQuery->executeStatement();
+    }
+
+    /**
+     * An earlier core cannot use a database with the table names of Exponential.
+     */
+    private function isDatabaseOfExponential(): bool
+    {
+        return class_exists(ExponentialDatabase::class) && ExponentialDatabase::isUsedBy($this->connection);
     }
 }
