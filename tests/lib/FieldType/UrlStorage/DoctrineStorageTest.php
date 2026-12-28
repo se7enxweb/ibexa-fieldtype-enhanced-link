@@ -28,11 +28,15 @@ final class DoctrineStorageTest extends TestCase
         $this->connection->executeStatement('CREATE TEMPORARY TABLE ezcontentobject (id INTEGER)');
         $this->connection->executeStatement('CREATE TEMPORARY TABLE ezcontentobject_attribute (id INTEGER, version INTEGER, data_text TEXT)');
         $this->connection->executeStatement('CREATE TEMPORARY TABLE ezurl_object_link (contentobject_attribute_id INTEGER, contentobject_attribute_version INTEGER, url_id INTEGER)');
+        $this->connection->executeStatement('CREATE TEMPORARY TABLE ezurl (id INTEGER, url TEXT)');
+        // Not temporary: these are not among the tables of a database
+        $this->connection->executeStatement('DROP TABLE IF EXISTS ezsite_data');
         $this->connection->insert('ezcontentobject', ['id' => 7]);
     }
 
     protected function tearDown(): void
     {
+        $this->connection->executeStatement('DROP TABLE IF EXISTS ezsite_data');
         $this->connection->close();
     }
 
@@ -53,6 +57,40 @@ final class DoctrineStorageTest extends TestCase
                 . ' ORDER BY contentobject_attribute_id, contentobject_attribute_version, url_id',
             ),
         );
+    }
+
+    /**
+     * @dataProvider provideSiteData
+     *
+     * @param string[]|null $names
+     * @param int[] $expectedUrlIds
+     */
+    public function testUnlinkUrlKeepsUrlsInDatabaseOfExponential(?array $names, array $expectedUrlIds): void
+    {
+        if ($names !== null) {
+            $this->connection->executeStatement('CREATE TABLE ezsite_data (name VARCHAR(60), value TEXT)');
+        }
+        foreach ($names ?? [] as $name) {
+            $this->connection->insert('ezsite_data', ['name' => $name, 'value' => '1']);
+        }
+        $storage = new DoctrineStorage($this->connection);
+        foreach ([12, 13] as $urlId) {
+            $this->connection->insert('ezurl', ['id' => $urlId, 'url' => '/' . $urlId]);
+            $storage->linkUrl($urlId, 10, 1);
+        }
+
+        $storage->unlinkUrl(10, 1, [13]);
+
+        self::assertEquals([13], $this->connection->fetchFirstColumn('SELECT url_id FROM ezurl_object_link'));
+        self::assertEquals($expectedUrlIds, $this->connection->fetchFirstColumn('SELECT id FROM ezurl ORDER BY id'));
+    }
+
+    public static function provideSiteData(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-version', 'ezpublish-release'], [12, 13]];
+        yield 'platform' => [['ibexa-release'], [13]];
+        yield 'platform, upgraded from Exponential' => [['ezpublish-version', 'ibexa-release'], [13]];
+        yield 'unknown' => [null, [13]];
     }
 
     /**
