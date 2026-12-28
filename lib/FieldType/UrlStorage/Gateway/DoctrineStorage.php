@@ -8,10 +8,12 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 
+use function class_exists;
 use function is_array;
 use function is_int;
 use function json_decode;
@@ -294,7 +296,9 @@ class DoctrineStorage extends Gateway
      *
      * That could be avoided if the feature is implemented there.
      *
-     * URL is orphaned if it is not linked to a content attribute through ezurl_object_link table.
+     * URL is orphaned if it is not linked to a content attribute through ibexa_url_content_link table. That is not known in
+     * a database of Exponential: its fields can have the ID of a URL in their own data without a link, so there an
+     * unused URL is kept.
      *
      * @param int[] $potentiallyOrphanedUrls
      *
@@ -325,7 +329,7 @@ class DoctrineStorage extends Gateway
         $statement = $query->executeQuery();
         $ids = $statement->fetchFirstColumn();
 
-        if (empty($ids)) {
+        if (empty($ids) || $this->isDatabaseOfExponential()) {
             return;
         }
 
@@ -337,5 +341,13 @@ class DoctrineStorage extends Gateway
         ;
 
         $deleteQuery->executeStatement();
+    }
+
+    /**
+     * An earlier core cannot use a database with the table names of Exponential.
+     */
+    private function isDatabaseOfExponential(): bool
+    {
+        return class_exists(ExponentialDatabase::class) && ExponentialDatabase::isUsedBy($this->connection);
     }
 }
