@@ -25,6 +25,10 @@ class UrlStorage extends GatewayBasedStorage
 
     public function storeFieldData(VersionInfo $versionInfo, Field $field): bool
     {
+        if ($this->keepLinkToMissingContent($versionInfo, $field)) {
+            return true;
+        }
+
         $hasRelAttribute = $this->keepRelAttribute($field);
         $url = (string) $field->value->externalData;
 
@@ -95,6 +99,28 @@ class UrlStorage extends GatewayBasedStorage
     }
 
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): void {}
+
+    /**
+     * A link to content that does not exist is loaded as an empty value, so nobody saw it. An empty value in the
+     * next version is no reason to delete it: Exponential still has it, and the content can come back.
+     */
+    private function keepLinkToMissingContent(VersionInfo $versionInfo, Field $field): bool
+    {
+        if (!$this->gateway instanceof Gateway || !empty($field->value->data) || !empty($field->value->externalData)) {
+            return false;
+        }
+
+        $link = $this->gateway->getPreviousLinkToMissingContent((int) $field->id, (int) $versionInfo->versionNo);
+
+        if ($link === null) {
+            return false;
+        }
+
+        $field->value->data = $link;
+        $field->value->sortKey = (string) $link['id'];
+
+        return true;
+    }
 
     /**
      * Exponential also stores a rel attribute, which the field value does not have. Keeps it for an unchanged target.

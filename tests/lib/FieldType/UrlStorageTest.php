@@ -46,6 +46,30 @@ class UrlStorageTest extends TestCase
         self::assertSame($expectedData, $field->value->data);
     }
 
+    public function testKeepsLinkToMissingContentInEmptyValue(): void
+    {
+        $link = ['type' => 'internal', 'id' => 409, 'label' => 'Jobs', 'suffix' => '#open'];
+        $gateway = $this->createMock(LinkGateway::class);
+        $gateway->method('getPreviousLinkToMissingContent')->with(5, 2)->willReturn($link);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => []])]);
+
+        self::assertTrue((new UrlStorage($gateway))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field, []));
+        self::assertSame($link, $field->value->data);
+        self::assertSame('409', $field->value->sortKey);
+    }
+
+    public function testDoesNotReplaceALinkByTheOneToMissingContent(): void
+    {
+        $gateway = $this->createMock(LinkGateway::class);
+        $gateway->expects(self::never())->method('getPreviousLinkToMissingContent');
+        $data = ['type' => 'internal', 'id' => 7];
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => $data])]);
+
+        (new UrlStorage($gateway))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field, []);
+
+        self::assertSame($data, $field->value->data);
+    }
+
     public static function provideRelAttributes(): iterable
     {
         yield 'same URL' => [

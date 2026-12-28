@@ -4,7 +4,7 @@
     {% set limit = limit|default(0) %}
     {% set default_location = default_location|default(1) %}
     {% set has_relations = relations|length > 0 %}
-    {% set allowed_content_types = form.parent.vars.value.fieldDefinition.fieldSettings.selectionContentTypes %}
+    {% set allowed_content_types = form.parent.vars.value.fieldDefinition.fieldSettings.selectionContentTypes|default([]) %}
     {% set helper = helper|default('') %}
 
     {% set col_raw_checkbox_template %}

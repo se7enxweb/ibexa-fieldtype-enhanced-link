@@ -9,9 +9,11 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\URL\Gateway\DoctrineDatabase;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 
 use function is_array;
+use function is_int;
 use function json_decode;
 use function md5;
 use function time;
@@ -107,6 +109,38 @@ class DoctrineStorage extends Gateway
         }
 
         return $links;
+    }
+
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select($this->connection->quoteIdentifier('data_text'))
+            ->from(ContentGateway::CONTENT_FIELD_TABLE)
+            ->where($query->expr()->eq('id', ':id'), $query->expr()->lt('version', ':version'))
+            ->orderBy('version', 'DESC')
+            ->setMaxResults(1)
+            ->setParameter('id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('version', $versionNo, ParameterType::INTEGER);
+
+        $link = json_decode((string) $query->executeQuery()->fetchOne(), true);
+
+        if (!is_array($link) || ($link['type'] ?? null) !== Type::LINK_TYPE_INTERNAL || !is_int($link['id'] ?? null)) {
+            return null;
+        }
+
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('id')
+            ->from(ContentGateway::CONTENT_ITEM_TABLE)
+            ->where($query->expr()->eq('id', ':id'))
+            ->setParameter('id', $link['id'], ParameterType::INTEGER);
+
+        return $query->executeQuery()->fetchOne() === false ? $link : null;
     }
 
     /**
