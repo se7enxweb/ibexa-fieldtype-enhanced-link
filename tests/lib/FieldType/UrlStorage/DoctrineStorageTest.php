@@ -27,12 +27,32 @@ final class DoctrineStorageTest extends TestCase
         $this->connection = DriverManager::getConnection($url ? ['url' => $url] : ['driver' => 'pdo_sqlite', 'memory' => true]);
         $this->connection->executeStatement('CREATE TEMPORARY TABLE ezcontentobject (id INTEGER)');
         $this->connection->executeStatement('CREATE TEMPORARY TABLE ezcontentobject_attribute (id INTEGER, version INTEGER, data_text TEXT)');
+        $this->connection->executeStatement('CREATE TEMPORARY TABLE ezurl_object_link (contentobject_attribute_id INTEGER, contentobject_attribute_version INTEGER, url_id INTEGER)');
         $this->connection->insert('ezcontentobject', ['id' => 7]);
     }
 
     protected function tearDown(): void
     {
         $this->connection->close();
+    }
+
+    public function testLinkUrlAddsEachLinkOnce(): void
+    {
+        $storage = new DoctrineStorage($this->connection);
+        $storage->linkUrl(12, 10, 1);
+        $storage->linkUrl(12, 10, 1);
+        // another URL, another version and another field are links of their own
+        $storage->linkUrl(13, 10, 1);
+        $storage->linkUrl(12, 10, 2);
+        $storage->linkUrl(12, 11, 1);
+
+        self::assertEquals(
+            [[12, 10, 1], [13, 10, 1], [12, 10, 2], [12, 11, 1]],
+            $this->connection->fetchAllNumeric(
+                'SELECT url_id, contentobject_attribute_id, contentobject_attribute_version FROM ezurl_object_link'
+                . ' ORDER BY contentobject_attribute_id, contentobject_attribute_version, url_id',
+            ),
+        );
     }
 
     /**
