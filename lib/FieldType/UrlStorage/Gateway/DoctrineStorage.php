@@ -300,7 +300,9 @@ class DoctrineStorage extends Gateway
      *
      * That could be avoided if the feature is implemented there.
      *
-     * URL is orphaned if it is not linked to a content attribute through ezurl_object_link table.
+     * URL is orphaned if it is not linked to a content attribute through ezurl_object_link table. That is not known in
+     * a database of Exponential: its fields can have the ID of a URL in their own data without a link, so there an
+     * unused URL is kept.
      *
      * @param int[] $potentiallyOrphanedUrls
      *
@@ -332,7 +334,7 @@ class DoctrineStorage extends Gateway
         $statement = $query->execute();
         $ids = $statement->fetchFirstColumn();
 
-        if (empty($ids)) {
+        if (empty($ids) || $this->isDatabaseOfExponential()) {
             return;
         }
 
@@ -344,5 +346,24 @@ class DoctrineStorage extends Gateway
         ;
 
         $deleteQuery->execute();
+    }
+
+    /**
+     * Exponential records its version as "ezpublish-version", the platform records "ibexa-release"
+     * ("ezplatform-release" before version 4). A database that was upgraded to the platform has both.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     */
+    private function isDatabaseOfExponential(): bool
+    {
+        // A failed query would end the transaction on PostgreSQL
+        if (!$this->connection->getSchemaManager()->tablesExist(['ezsite_data'])) {
+            return false;
+        }
+
+        $names = $this->connection->fetchFirstColumn('SELECT name FROM ezsite_data');
+
+        return in_array('ezpublish-version', $names, true)
+            && array_intersect(['ibexa-release', 'ezplatform-release'], $names) === [];
     }
 }
