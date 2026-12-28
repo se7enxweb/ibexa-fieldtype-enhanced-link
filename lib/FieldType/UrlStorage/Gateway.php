@@ -64,4 +64,13 @@ abstract class Gateway extends StorageGateway
     {
         return [];
     }
+
+    /**
+     * Returns the data of the internal link in the version before the given one, if the content it links to
+     * does not exist. Otherwise, returns null.
+     */
+    public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
+    {
+        return null;
+    }
 }

@@ -16,6 +16,22 @@ jobs:
       matrix:
         php: ['8.2', '8.3', '8.4']
 
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: test
+          MARIADB_DATABASE: testdb
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: testdb
+        ports: ['5432:5432']
+        options: --health-cmd=pg_isready --health-interval=10s --health-timeout=5s --health-retries=10
+
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -29,4 +45,16 @@ jobs:
 
       - run: vendor/bin/phpunit --bootstrap vendor/autoload.php
         env:
+          SYMFONY_DEPRECATIONS_HELPER: disabled
+
+      - name: Queries on MariaDB
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/UrlStorage
+        env:
+          DATABASE_URL: mysql://root:test@127.0.0.1:3306/testdb?serverVersion=mariadb-11.4.0
+          SYMFONY_DEPRECATIONS_HELPER: disabled
+
+      - name: Queries on PostgreSQL
+        run: vendor/bin/phpunit --no-configuration --bootstrap vendor/autoload.php tests/lib/FieldType/UrlStorage
+        env:
+          DATABASE_URL: pgsql://postgres:test@127.0.0.1:5432/testdb?serverVersion=17
           SYMFONY_DEPRECATIONS_HELPER: disabled
