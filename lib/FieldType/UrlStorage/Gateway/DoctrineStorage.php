@@ -178,6 +178,10 @@ class DoctrineStorage extends Gateway
      */
     public function linkUrl(int $urlId, int $fieldId, int $versionNo): void
     {
+        if ($this->isUrlLinked($urlId, $fieldId, $versionNo)) {
+            return;
+        }
+
         $query = $this->connection->createQueryBuilder();
 
         $query
@@ -195,6 +199,28 @@ class DoctrineStorage extends Gateway
         ;
 
         $query->executeStatement();
+    }
+
+    /**
+     * A version is stored several times while it is edited; a link it already has is not added again.
+     *
+     * @throws \Doctrine\DBAL\Exception
+     * @throws \Doctrine\DBAL\Driver\Exception
+     */
+    private function isUrlLinked(int $urlId, int $fieldId, int $versionNo): bool
+    {
+        $query = $this->connection->createQueryBuilder();
+        $query
+            ->select('COUNT(*)')
+            ->from($this->connection->quoteIdentifier(self::URL_LINK_TABLE))
+            ->where($query->expr()->eq('contentobject_attribute_id', ':contentobject_attribute_id'))
+            ->andWhere($query->expr()->eq('contentobject_attribute_version', ':contentobject_attribute_version'))
+            ->andWhere($query->expr()->eq('url_id', ':url_id'))
+            ->setParameter('contentobject_attribute_id', $fieldId, ParameterType::INTEGER)
+            ->setParameter('contentobject_attribute_version', $versionNo, ParameterType::INTEGER)
+            ->setParameter('url_id', $urlId, ParameterType::INTEGER);
+
+        return (int) $query->executeQuery()->fetchOne() > 0;
     }
 
     /**
