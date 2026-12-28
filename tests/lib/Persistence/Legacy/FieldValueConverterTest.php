@@ -11,11 +11,11 @@ use Ibexa\Core\Persistence\Legacy\Content\StorageFieldDefinition;
 use Ibexa\Core\Persistence\Legacy\Content\StorageFieldValue;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\Persistence\Legacy\FieldValueConverter;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 
-/**
- * @group converter
- */
+#[Group('converter')]
 class FieldValueConverterTest extends TestCase
 {
     /** @var \PHPUnit\Framework\MockObject\MockObject|\Ibexa\Core\Persistence\Legacy\Content\FieldValue\Converter\RelationConverter */
@@ -340,9 +340,7 @@ class FieldValueConverterTest extends TestCase
         self::assertTrue($fieldDefinition->fieldTypeConstraints->fieldSettings['enableSuffix']);
     }
 
-    /**
-     * @dataProvider provideLinksOfExponential
-     */
+    #[DataProvider('provideLinksOfExponential')]
     public function testKeepsLinksStoredByExponential(array $data): void
     {
         $stored = new StorageFieldValue();

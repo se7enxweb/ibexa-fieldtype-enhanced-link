@@ -19,10 +19,10 @@ use Ibexa\Tests\Core\FieldType\FieldTypeTestCase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\InternalLinkValidator;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Value;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 
-/**
- * @group type
- */
+#[Group('type')]
 class EnhancedLinkTypeTest extends FieldTypeTestCase
 {
     private const int DESTINATION_CONTENT_ID = 14;
@@ -79,7 +79,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         $this->targetContentValidator = $this->createMock(InternalLinkValidator::class);
     }
 
-    public function provideInvalidInputForAcceptValue(): array
+    public static function provideInvalidInputForAcceptValue(): array
     {
         return [
             [
@@ -89,7 +89,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideValidInputForAcceptValue(): array
+    public static function provideValidInputForAcceptValue(): array
     {
         return [
             [
@@ -107,7 +107,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideInputForToHash(): array
+    public static function provideInputForToHash(): array
     {
         return [
             [
@@ -133,7 +133,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideInputForFromHash(): array
+    public static function provideInputForFromHash(): array
     {
         return [
             [
@@ -169,7 +169,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideValidFieldSettings(): array
+    public static function provideValidFieldSettings(): array
     {
         return [
             [
@@ -218,7 +218,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideInValidFieldSettings(): array
+    public static function provideInValidFieldSettings(): array
     {
         return [
             [
@@ -464,9 +464,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         );
     }
 
-    /**
-     * @dataProvider provideDataForToPersistenceValue
-     */
+    #[DataProvider('provideDataForToPersistenceValue')]
     public function testToPersistenceValue(
         Value $value,
         FieldValue $expected
@@ -477,9 +475,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertEquals($fieldValue, $expected);
     }
 
-    /**
-     * @dataProvider provideDataForFromPersistenceValue
-     */
+    #[DataProvider('provideDataForFromPersistenceValue')]
     public function testFromPersistenceValue(
         FieldValue $persistenceValue,
         Value $expected
@@ -490,9 +486,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertEquals($fieldType, $expected);
     }
 
-    /**
-     * @dataProvider provideDataForGetName
-     */
+    #[DataProvider('provideDataForGetName')]
     public function testGetName(
         SPIValue $value,
         string $expected,
@@ -508,11 +502,11 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertSame($expected, $name);
     }
 
-    public function provideDataForGetName(): array
+    public static function provideDataForGetName(): array
     {
         return [
             'empty_destination_content_id' => [
-                $this->getEmptyValueExpectation(), '', [], 'en_GB',
+                new Value(), '', [], 'en_GB',
             ],
             'destination_content_id' => [
                 new Value(self::DESTINATION_CONTENT_ID), 'name_en_GB', [], 'en_GB',
@@ -536,9 +530,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertTrue($type->isSearchable());
     }
 
-    /**
-     * @group targetValidation
-     */
+    #[Group('targetValidation')]
     public function testInvalidExternalTargetValidationError(): void
     {
         $fieldDefinition = $this->getFieldDefinitionMock(['allowedTargetsExternal' => [Type::TARGET_LINK, Type::TARGET_LINK_IN_NEW_TAB]]);
@@ -549,9 +541,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertEquals([$this->generateInvalidExternalTargetValidationError(Type::TARGET_MODAL)], $validationErrors);
     }
 
-    /**
-     * @group targetValidation
-     */
+    #[Group('targetValidation')]
     public function testInvalidInternalTargetValidationError(): void
     {
         $fieldDefinition = $this->getFieldDefinitionMock(['allowedTargetsInternal' => [Type::TARGET_LINK, Type::TARGET_LINK_IN_NEW_TAB]]);
@@ -584,12 +574,12 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         self::assertTrue($result);
     }
 
-    public function provideDataForFromPersistenceValue(): array
+    public static function provideDataForFromPersistenceValue(): array
     {
         return [
             'null_data' => [
                 new FieldValue(['data' => null]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'external_type' => [
                 new FieldValue([
@@ -630,13 +620,13 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
                     ],
                     'externalData' => null,
                 ]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'data_not_array' => [
                 new FieldValue([
                     'data' => 'not an array',
                 ]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'external_type_without_string_external_data' => [
                 new FieldValue([
@@ -650,7 +640,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
                     ],
                     'externalData' => null,
                 ]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'internal_type_without_data_id' => [
                 new FieldValue([
@@ -663,7 +653,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
                     ],
                     'externalData' => null,
                 ]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'internal_type_without_int_data_id' => [
                 new FieldValue([
@@ -677,7 +667,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
                     ],
                     'externalData' => null,
                 ]),
-                $this->getEmptyValueExpectation(),
+                new Value(),
             ],
             'internal_type_with_unexisting_content_id' => [
                 new FieldValue([
@@ -706,7 +696,7 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideDataForToPersistenceValue(): array
+    public static function provideDataForToPersistenceValue(): array
     {
         return [
             'string_reference_value' => [
@@ -756,14 +746,14 @@ class EnhancedLinkTypeTest extends FieldTypeTestCase
         ];
     }
 
-    public function provideValidDataForValidate(): array
+    public static function provideValidDataForValidate(): array
     {
         return [
             [[], new Value(self::DESTINATION_CONTENT_ID)],
         ];
     }
 
-    public function provideInvalidDataForValidate(): array
+    public static function provideInvalidDataForValidate(): array
     {
         return [
             [[], new Value(true), []],

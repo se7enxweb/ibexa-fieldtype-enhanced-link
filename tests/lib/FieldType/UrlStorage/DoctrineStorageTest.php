@@ -9,6 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\DoctrineStorage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 use function class_exists;
@@ -64,11 +65,10 @@ final class DoctrineStorageTest extends TestCase
     }
 
     /**
-     * @dataProvider provideSiteData
-     *
      * @param string[]|null $names
      * @param int[] $expectedUrlIds
      */
+    #[DataProvider('provideSiteData')]
     public function testUnlinkUrlKeepsUrlsInDatabaseOfExponential(?array $names, array $expectedUrlIds): void
     {
         if (in_array('ezpublish-version', $names ?? [], true) && !class_exists(ExponentialDatabase::class)) {
@@ -100,9 +100,7 @@ final class DoctrineStorageTest extends TestCase
         yield 'unknown' => [null, [13]];
     }
 
-    /**
-     * @dataProvider provideVersions
-     */
+    #[DataProvider('provideVersions')]
     public function testGetPreviousLinkToMissingContent(array $versions, ?array $expected): void
     {
         foreach ($versions as $versionNo => $data) {

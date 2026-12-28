@@ -10,13 +10,12 @@ use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway as LinkGateway;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class UrlStorageTest extends TestCase
 {
-    /**
-     * @dataProvider provideExternalLinks
-     */
+    #[DataProvider('provideExternalLinks')]
     public function testReadsUrlOfExternalLink(array $data, ?string $expectedUrl): void
     {
         $gateway = $this->createMock(Gateway::class);
@@ -28,9 +27,7 @@ class UrlStorageTest extends TestCase
         self::assertSame($expectedUrl, $field->value->externalData);
     }
 
-    /**
-     * @dataProvider provideRelAttributes
-     */
+    #[DataProvider('provideRelAttributes')]
     public function testKeepsRelAttributeOfUnchangedTarget(array $data, ?string $url, array $expectedData): void
     {
         $gateway = $this->createMock(LinkGateway::class);
