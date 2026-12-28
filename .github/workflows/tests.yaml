@@ -41,6 +41,9 @@ jobs:
 
       - run: composer validate
 
+      # As in a project; the original of this package needs PHP 8.5
+      - run: composer require --dev --no-update "se7enxweb/design-engine:^6.0"
+
       - run: composer update --prefer-dist --no-progress --no-scripts --no-plugins
 
       - run: vendor/bin/phpunit --bootstrap vendor/autoload.php
