@@ -110,7 +110,7 @@ class DoctrineStorage extends Gateway
             }
         }
 
-        return $links;
+        return $links === [] || !$this->isDatabaseOfExponential() ? [] : $links;
     }
 
     /**

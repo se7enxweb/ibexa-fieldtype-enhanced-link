@@ -56,7 +56,7 @@ abstract class Gateway extends StorageGateway
     abstract public function unlinkUrl(int $fieldId, int $versionNo, array $excludeUrlIds = []);
 
     /**
-     * Returns the links stored in all versions of the field with $fieldId.
+     * Returns the links stored in all versions of the field with $fieldId, if Exponential uses the database as well.
      *
      * @return array<int, array<string, mixed>>
      */

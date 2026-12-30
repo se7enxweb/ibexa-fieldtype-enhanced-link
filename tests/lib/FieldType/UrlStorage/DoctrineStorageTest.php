@@ -157,6 +157,28 @@ final class DoctrineStorageTest extends TestCase
         yield 'without site data' => [null, false];
     }
 
+    /**
+     * @param string[] $names
+     */
+    #[DataProvider('provideDatabasesWithRelAttribute')]
+    public function testClearedRelAttributeComesBackInDatabaseOfExponentialOnly(array $names, ?string $expected): void
+    {
+        $this->createSiteData(...$names);
+        $link = ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'nofollow'];
+        $this->connection->insert('ibexa_content_field', ['id' => 5, 'version' => 1, 'data_text' => json_encode($link)]);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => ['rel_attribute' => null] + $link])]);
+
+        (new UrlStorage(new DoctrineStorage($this->connection)))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field);
+
+        self::assertSame($expected, $field->value->data['rel_attribute']);
+    }
+
+    public static function provideDatabasesWithRelAttribute(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-version', 'ezpublish-release'], 'nofollow'];
+        yield 'platform' => [['ibexa-release'], null];
+    }
+
     private function createSiteData(string ...$names): void
     {
         if (in_array('ezpublish-version', $names, true) && !class_exists(ExponentialDatabase::class)) {
