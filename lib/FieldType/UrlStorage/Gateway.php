@@ -56,7 +56,7 @@ abstract class Gateway extends StorageGateway
     abstract public function unlinkUrl(int $fieldId, int $versionNo, array $excludeUrlIds = []);
 
     /**
-     * Returns the links stored in all versions of the field with $fieldId.
+     * Returns the links stored in all versions of the field with $fieldId, if Exponential uses the database as well.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -67,7 +67,7 @@ abstract class Gateway extends StorageGateway
 
     /**
      * Returns the data of the internal link in the version before the given one, if the content it links to
-     * does not exist. Otherwise, returns null.
+     * does not exist and Exponential uses the database as well. Otherwise, returns null.
      */
     public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
     {

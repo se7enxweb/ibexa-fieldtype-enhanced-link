@@ -110,7 +110,7 @@ class DoctrineStorage extends Gateway
             }
         }
 
-        return $links;
+        return $links === [] || !$this->isDatabaseOfExponential() ? [] : $links;
     }
 
     /**
@@ -142,7 +142,11 @@ class DoctrineStorage extends Gateway
             ->where($query->expr()->eq('id', ':id'))
             ->setParameter('id', $link['id'], ParameterType::INTEGER);
 
-        return $query->executeQuery()->fetchOne() === false ? $link : null;
+        if ($query->executeQuery()->fetchOne() !== false || !$this->isDatabaseOfExponential()) {
+            return null;
+        }
+
+        return $link;
     }
 
     /**
