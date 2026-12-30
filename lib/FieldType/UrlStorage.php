@@ -101,8 +101,9 @@ class UrlStorage extends GatewayBasedStorage
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): void {}
 
     /**
-     * A link to content that does not exist is loaded as an empty value, so nobody saw it. An empty value in the
-     * next version is no reason to delete it: Exponential still has it, and the content can come back.
+     * A link to content that does not exist is loaded as an empty value, so nobody saw it. In a database of
+     * Exponential an empty value in the next version is no reason to delete it: Exponential still has it, and the
+     * content can come back. Elsewhere, an emptied field stays empty.
      */
     private function keepLinkToMissingContent(VersionInfo $versionInfo, Field $field): bool
     {
