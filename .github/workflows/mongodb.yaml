@@ -1,0 +1,60 @@
+name: MongoDB
+
+on:
+    push:
+        branches:
+            - 'ibexa6'
+    pull_request: ~
+    workflow_dispatch: ~
+
+concurrency:
+    group: mongodb-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    tests:
+        name: Tests on MongoDB ${{ matrix.mongodb }}
+        runs-on: "ubuntu-24.04"
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                mongodb: ['5.0', '8.0']
+        env:
+            MONGODB_URL: mongodb://127.0.0.1:27017/testdb
+        steps:
+            -   uses: actions/checkout@v4
+
+            -   name: Start a replica set with one member
+                run: |
+                    shell='$(command -v mongosh || command -v mongo) --quiet --eval'
+                    docker run -d --name replica -p 27017:27017 mongo:${{ matrix.mongodb }} --replSet rs0 --bind_ip_all
+                    for try in $(seq 1 60); do
+                        docker exec replica sh -c "$shell 'db.runCommand({ ping: 1 }).ok'" && break
+                        sleep 1
+                    done
+                    docker exec replica sh -c "$shell 'rs.initiate({ _id: \"rs0\", members: [{ _id: 0, host: \"127.0.0.1:27017\" }] })'"
+                    for try in $(seq 1 60); do
+                        [ "$(docker exec replica sh -c "$shell 'db.hello().isWritablePrimary'")" = true ] && exit 0
+                        sleep 1
+                    done
+                    echo "::error::The replica set has no primary"
+                    exit 1
+
+            -   uses: shivammathur/setup-php@v2
+                with:
+                    php-version: '8.5'
+                    extensions: mongodb, pdo_sqlite, gd
+                    coverage: none
+
+            -   name: Use the packages of the Exponential Platform
+                run: bash .github/use-platform-packages.sh
+
+            # The packages of a project; the originals they replace need PHP 8.5
+            -   run: composer require --dev --no-update "se7enxweb/exponential-platform-dxp:~6.0.0.1"
+
+            -   name: Install the packages
+                run: composer update --prefer-dist --no-progress --no-interaction --no-scripts --no-plugins
+
+            -   name: Run the tests of the MongoDB classes
+                run: vendor/bin/phpunit --bootstrap vendor/autoload.php --fail-on-skipped --filter MongoDbStorageTest

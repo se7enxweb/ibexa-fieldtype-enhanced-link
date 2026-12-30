@@ -1,0 +1,5 @@
+services:
+    Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\MongoDbStorage:
+        arguments: [ '@Ibexa\Core\Persistence\Legacy\MongoDb\Storage' ]
+        tags:
+            - { name: ibexa.mongodb.replaces, service: 'Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\DoctrineStorage' }
