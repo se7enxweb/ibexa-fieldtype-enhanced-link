@@ -6,3 +6,9 @@
 [![Ibexa](https://img.shields.io/badge/Ibexa-%E2%89%A5%204.0-orange.svg)](https://www.ibexa.co)
 
 Enhanced link field type for Ibexa CMS is a combination of URL and Relation field types with some additional features.
+
+## Copyright
+
+Copyright (C) 1998 - 2026 Exponential Foundation and 7x; All rights reserved.
+
+The copyright notices of the original authors stay valid.
