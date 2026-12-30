@@ -35,6 +35,7 @@ class UrlStorageTest extends TestCase
         $gateway->method('getStoredLinks')->with(5)->willReturn([
             ['type' => 'external', 'url' => 'https://example.com/', 'rel_attribute' => 'nofollow'],
             ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'author'],
+            ['type' => 'internal', 'id' => 9, 'rel_attribute' => 'noopener'],
         ]);
         $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => $data, 'externalData' => $url])]);
 
@@ -77,6 +78,16 @@ class UrlStorageTest extends TestCase
         yield 'other URL' => [['type' => 'external', 'id' => null], 'https://example.com/b', ['type' => 'external', 'id' => 12]];
         yield 'same content' => [['type' => 'internal', 'id' => 7], null, ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'author']];
         yield 'other content' => [['type' => 'internal', 'id' => 8], null, ['type' => 'internal', 'id' => 8]];
+        yield 'not offered by the form' => [
+            ['type' => 'internal', 'id' => 7, 'rel_attribute' => null],
+            null,
+            ['type' => 'internal', 'id' => 7, 'rel_attribute' => 'author'],
+        ];
+        yield 'removed by an editor' => [
+            ['type' => 'internal', 'id' => 9, 'rel_attribute' => null],
+            null,
+            ['type' => 'internal', 'id' => 9, 'rel_attribute' => null],
+        ];
         yield 'empty' => [[], null, []];
     }
 

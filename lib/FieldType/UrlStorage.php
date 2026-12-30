@@ -12,8 +12,13 @@ use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 
+use function in_array;
+
 class UrlStorage extends GatewayBasedStorage
 {
+    /** What the form offers; an editor who sees one of these can remove it */
+    private const array OFFERED_REL_ATTRIBUTES = ['noopener', 'noreferrer', 'noopener noreferrer'];
+
     /** @param \Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway $gateway */
     public function __construct(
         protected StorageGatewayInterface $gateway,
@@ -101,8 +106,9 @@ class UrlStorage extends GatewayBasedStorage
     public function getIndexData(VersionInfo $versionInfo, Field $field, array $context): void {}
 
     /**
-     * A link to content that does not exist is loaded as an empty value, so nobody saw it. An empty value in the
-     * next version is no reason to delete it: Exponential still has it, and the content can come back.
+     * A link to content that does not exist is loaded as an empty value, so nobody saw it. In a database of
+     * Exponential an empty value in the next version is no reason to delete it: Exponential still has it, and the
+     * content can come back. Elsewhere, an emptied field stays empty.
      */
     private function keepLinkToMissingContent(VersionInfo $versionInfo, Field $field): bool
     {
@@ -123,7 +129,8 @@ class UrlStorage extends GatewayBasedStorage
     }
 
     /**
-     * Exponential also stores a rel attribute, which the field value does not have. Keeps it for an unchanged target.
+     * Exponential can store a rel attribute that the form does not offer, so an editor does not see it. Keeps it for
+     * an unchanged target.
      */
     private function keepRelAttribute(Field $field): bool
     {
@@ -141,6 +148,10 @@ class UrlStorage extends GatewayBasedStorage
             $isSameTarget = $data['type'] === Type::LINK_TYPE_EXTERNAL
                 ? ($link['url'] ?? null) === $field->value->externalData
                 : ($link['id'] ?? null) === $data['id'];
+
+            if ($isSameTarget && in_array($link['rel_attribute'], self::OFFERED_REL_ATTRIBUTES, true)) {
+                return false;
+            }
 
             if ($isSameTarget) {
                 $field->value->data['rel_attribute'] = $link['rel_attribute'];
