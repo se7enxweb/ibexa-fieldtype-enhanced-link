@@ -6,6 +6,10 @@ namespace Netgen\IbexaFieldTypeEnhancedLink\Tests\Unit\FieldType\UrlStorage;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\DoctrineStorage;
 use PHPUnit\Framework\TestCase;
 
@@ -98,6 +102,7 @@ final class DoctrineStorageTest extends TestCase
      */
     public function testGetPreviousLinkToMissingContent(array $versions, ?array $expected): void
     {
+        $this->createSiteData('ezpublish-version', 'ezpublish-release');
         foreach ($versions as $versionNo => $data) {
             $this->connection->insert('ezcontentobject_attribute', [
                 'id' => 5,
@@ -122,5 +127,38 @@ final class DoctrineStorageTest extends TestCase
         yield 'changed since' => [[1 => self::MISSING, 2 => ['type' => 'internal', 'id' => 7], 3 => null], null];
         yield 'later version only' => [[4 => self::MISSING], null];
         yield 'new field' => [[], null];
+    }
+
+    /**
+     * @dataProvider provideDatabasesWithLinkToMissingContent
+     */
+    public function testEmptiedFieldKeepsLinkToMissingContentInDatabaseOfExponentialOnly(?array $names, bool $isKept): void
+    {
+        if ($names !== null) {
+            $this->createSiteData(...$names);
+        }
+        $this->connection->insert('ezcontentobject_attribute', ['id' => 5, 'version' => 1, 'data_text' => json_encode(self::MISSING)]);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => []])]);
+
+        $isChanged = (new UrlStorage(new DoctrineStorage($this->connection)))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field, []);
+
+        self::assertSame($isKept, $isChanged);
+        self::assertSame($isKept ? self::MISSING : [], $field->value->data);
+    }
+
+    public static function provideDatabasesWithLinkToMissingContent(): iterable
+    {
+        yield 'Exponential' => [['ezpublish-version', 'ezpublish-release'], true];
+        yield 'platform' => [['ibexa-release'], false];
+        yield 'platform, upgraded from Exponential' => [['ezpublish-version', 'ibexa-release'], false];
+        yield 'without site data' => [null, false];
+    }
+
+    private function createSiteData(string ...$names): void
+    {
+        $this->connection->executeStatement('CREATE TABLE ezsite_data (name VARCHAR(60), value TEXT)');
+        foreach ($names as $name) {
+            $this->connection->insert('ezsite_data', ['name' => $name, 'value' => '1']);
+        }
     }
 }

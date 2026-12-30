@@ -144,7 +144,11 @@ class DoctrineStorage extends Gateway
             ->where($query->expr()->eq('id', ':id'))
             ->setParameter(':id', $link['id'], ParameterType::INTEGER);
 
-        return $query->execute()->fetchOne() === false ? $link : null;
+        if ($query->execute()->fetchOne() !== false || !$this->isDatabaseOfExponential()) {
+            return null;
+        }
+
+        return $link;
     }
 
     /**
