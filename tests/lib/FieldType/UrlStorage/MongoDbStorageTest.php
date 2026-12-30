@@ -172,7 +172,7 @@ final class MongoDbStorageTest extends TestCase
     public function testGetPreviousLinkToMissingContent(array $versions, ?array $expected): void
     {
         $this->storeSiteData('ezpublish-version', 'ezpublish-release');
-        $this->storage->insertAll(ContentGateway::CONTENT_ITEM_TABLE, [['id' => 7, 'remote_id' => 'seven']]);
+        $this->storage->insert(ContentGateway::CONTENT_ITEM_TABLE, ['id' => 7, 'remote_id' => 'seven']);
         $this->storeVersions($versions);
 
         self::assertSame($expected, $this->gateway->getPreviousLinkToMissingContent(5, 3));
@@ -216,11 +216,11 @@ final class MongoDbStorageTest extends TestCase
     private function storeVersions(array $versions): void
     {
         foreach ($versions as $versionNo => $data) {
-            $this->storage->insertAll(ContentGateway::CONTENT_FIELD_TABLE, [[
+            $this->storage->insert(ContentGateway::CONTENT_FIELD_TABLE, [
                 'id' => 5,
                 'version' => $versionNo,
                 'data_text' => $data === null ? null : json_encode($data),
-            ]]);
+            ]);
         }
     }
 }
