@@ -7,6 +7,7 @@ namespace Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 use Ibexa\Core\FieldType\Url\UrlStorage\Gateway\MongoDbStorage as CoreStorage;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
+use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialDatabase;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway;
 
@@ -70,7 +71,8 @@ final class MongoDbStorage extends Gateway
             }
         }
 
-        return $links;
+        // No common snapshot needed: whose database it is does not change with the links
+        return $links === [] || !ExponentialDatabase::isUsedByStorage($this->storage) ? [] : $links;
     }
 
     public function getPreviousLinkToMissingContent(int $fieldId, int $versionNo): ?array
@@ -89,7 +91,14 @@ final class MongoDbStorage extends Gateway
                 return null;
             }
 
-            return $this->storage->count(ContentGateway::CONTENT_ITEM_TABLE, ['id' => $link['id']]) === 0 ? $link : null;
+            if (
+                $this->storage->count(ContentGateway::CONTENT_ITEM_TABLE, ['id' => $link['id']]) !== 0
+                || !ExponentialDatabase::isUsedByStorage($this->storage)
+            ) {
+                return null;
+            }
+
+            return $link;
         });
     }
 }

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Netgen\IbexaFieldTypeEnhancedLink\Tests\Unit\FieldType\UrlStorage;
 
+use Ibexa\Contracts\Core\Persistence\Content\Field;
+use Ibexa\Contracts\Core\Persistence\Content\FieldValue;
+use Ibexa\Contracts\Core\Persistence\Content\VersionInfo;
 use Ibexa\Core\Persistence\Legacy\Content\Gateway as ContentGateway;
 use Ibexa\Core\Persistence\Legacy\MongoDb\Storage;
 use Ibexa\Core\Persistence\Legacy\SharedDatabase\ExponentialNames;
@@ -12,6 +15,8 @@ use Ibexa\DoctrineSchema\MongoDb\Connection;
 use Ibexa\DoctrineSchema\MongoDb\ConnectionSettings;
 use Ibexa\DoctrineSchema\MongoDb\IdGenerator;
 use Ibexa\DoctrineSchema\MongoDb\SchemaInstaller;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\Type;
+use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\DoctrineStorage;
 use Netgen\IbexaFieldTypeEnhancedLink\FieldType\UrlStorage\Gateway\MongoDbStorage;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -92,8 +97,72 @@ final class MongoDbStorageTest extends TestCase
     public function testStoredLinksComeNewestFirst(): void
     {
         $this->storeVersions([1 => ['id' => 1], 3 => ['id' => 3], 2 => null]);
+        self::assertSame([], $this->gateway->getStoredLinks(5));
 
+        $this->storeSiteData('ezpublish-version', 'ezpublish-release');
         self::assertSame([['id' => 3], ['id' => 1]], $this->gateway->getStoredLinks(5));
+    }
+
+    /**
+     * The same cases as on SQL.
+     */
+    #[DataProviderExternal(DoctrineStorageTest::class, 'provideDatabasesWithLinkToMissingContent')]
+    public function testEmptiedFieldKeepsLinkToMissingContentInDatabaseOfExponentialOnly(?array $names, bool $isKept): void
+    {
+        $this->storeSiteData(...$names ?? []);
+        $link = ['id' => 8, 'type' => Type::LINK_TYPE_INTERNAL];
+        $this->storeVersions([1 => $link]);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => []])]);
+
+        $isChanged = (new UrlStorage($this->gateway))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field);
+
+        self::assertSame($isKept, $isChanged);
+        self::assertSame($isKept ? $link : [], $field->value->data);
+    }
+
+    /**
+     * The same cases as on SQL.
+     */
+    #[DataProviderExternal(DoctrineStorageTest::class, 'provideDatabasesWithRelAttribute')]
+    public function testClearedRelAttributeComesBackInDatabaseOfExponentialOnly(array $names, ?string $expected): void
+    {
+        $this->storeSiteData(...$names);
+        $link = ['type' => Type::LINK_TYPE_INTERNAL, 'id' => 7, 'rel_attribute' => 'nofollow'];
+        $this->storeVersions([1 => $link]);
+        $field = new Field(['id' => 5, 'value' => new FieldValue(['data' => ['rel_attribute' => null] + $link])]);
+
+        (new UrlStorage($this->gateway))->storeFieldData(new VersionInfo(['versionNo' => 2]), $field);
+
+        self::assertSame($expected, $field->value->data['rel_attribute']);
+    }
+
+    public function testStoresANewUrl(): void
+    {
+        $id = $this->storeUrl('https://example.com/new', 1);
+
+        self::assertGreaterThan(0, $id);
+        self::assertSame([[$id, 10, 1]], $this->findLinks());
+        $field = new Field(['id' => 10, 'value' => new FieldValue(['data' => ['id' => $id, 'type' => Type::LINK_TYPE_EXTERNAL]])]);
+        (new UrlStorage($this->gateway))->getFieldData(new VersionInfo(['versionNo' => 1]), $field);
+        self::assertSame('https://example.com/new', $field->value->externalData);
+    }
+
+    public function testLinksTheNextVersionToTheStoredUrl(): void
+    {
+        $id = $this->storeUrl('https://example.com/', 1);
+
+        self::assertSame($id, $this->storeUrl('https://example.com/', 2));
+        self::assertSame([[$id, 10, 1], [$id, 10, 2]], $this->findLinks());
+        self::assertSame(1, $this->storage->count(DoctrineStorage::URL_TABLE));
+    }
+
+    public function testReplacesTheUrlOfAVersion(): void
+    {
+        $this->storeUrl('https://example.com/before', 1);
+        $id = $this->storeUrl('https://example.com/after', 1);
+
+        self::assertSame([[$id, 10, 1]], $this->findLinks());
+        self::assertSame(['https://example.com/after'], $this->storage->findColumn(DoctrineStorage::URL_TABLE, 'url'));
     }
 
     /**
@@ -102,10 +171,46 @@ final class MongoDbStorageTest extends TestCase
     #[DataProviderExternal(DoctrineStorageTest::class, 'provideVersions')]
     public function testGetPreviousLinkToMissingContent(array $versions, ?array $expected): void
     {
+        $this->storeSiteData('ezpublish-version', 'ezpublish-release');
         $this->storage->insertAll(ContentGateway::CONTENT_ITEM_TABLE, [['id' => 7, 'remote_id' => 'seven']]);
         $this->storeVersions($versions);
 
         self::assertSame($expected, $this->gateway->getPreviousLinkToMissingContent(5, 3));
+    }
+
+    private function storeUrl(string $url, int $versionNo): int
+    {
+        $field = new Field([
+            'id' => 10,
+            'value' => new FieldValue(['data' => ['id' => null, 'type' => Type::LINK_TYPE_EXTERNAL], 'externalData' => $url]),
+        ]);
+
+        self::assertTrue((new UrlStorage($this->gateway))->storeFieldData(new VersionInfo(['versionNo' => $versionNo]), $field));
+
+        return $field->value->data['id'];
+    }
+
+    /**
+     * @return list<array{int, int, int}>
+     */
+    private function findLinks(): array
+    {
+        $links = [];
+        $columns = ['url_id', 'contentobject_attribute_id', 'contentobject_attribute_version'];
+        $order = ['contentobject_attribute_version' => 1, 'url_id' => 1];
+
+        foreach ($this->storage->findColumns(DoctrineStorage::URL_LINK_TABLE, $columns, [], $order) as $row) {
+            $links[] = [(int) $row['url_id'], (int) $row['contentobject_attribute_id'], (int) $row['contentobject_attribute_version']];
+        }
+
+        return $links;
+    }
+
+    private function storeSiteData(string ...$names): void
+    {
+        foreach ($names as $name) {
+            $this->storage->insertAll('ibexa_site_data', [['name' => $name, 'value' => '1']]);
+        }
     }
 
     private function storeVersions(array $versions): void
